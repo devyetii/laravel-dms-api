@@ -66,13 +66,6 @@ class Agent extends Model
         $q->orderByRaw('location <-> ST_MakePoint(?, ?)::geography', [$lon, $lat]);
     }
 
-    public function scopeWithDistance(Builder $q, float $lat, float $lon): void
-    {
-        $q->select('agents.*')->selectRaw(
-            'ST_Distance(location, ST_MakePoint(?, ?)::geography) AS meters', [$lon, $lat]
-        );
-    }
-
     public function scopeInBounds(Builder $q, float $south, float $west, float $north, float $east): void
     {
         $q->whereRaw(
