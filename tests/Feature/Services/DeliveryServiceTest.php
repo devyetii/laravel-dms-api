@@ -244,3 +244,135 @@ it('enforces the New status check inside the service itself when updating', func
     'PickedUp' => [DeliveryStatus::PickedUp],
     'Delivered' => [DeliveryStatus::Delivered],
 ]);
+
+it('creates an unassigned new delivery even when the dto includes an agent id', function () {
+    $agent = Agent::factory()->create();
+    $dto = DeliveryDTO::fromArray([
+        'branch_id' => Branch::factory()->create()->id,
+        'customer_id' => ($customer = Customer::factory()->create())->id,
+        'customer_address_id' => CustomerAddress::factory()->for($customer)->create()->id,
+        'agent_id' => $agent->id,
+    ]);
+
+    $delivery = app(DeliveryService::class)->createDelivery($dto);
+
+    expect($delivery->agent_id)->toBeNull()
+        ->and($delivery->status)->toBe(DeliveryStatus::New->value);
+    $this->assertDatabaseHas('deliveries', [
+        'id' => $delivery->id,
+        'agent_id' => null,
+        'status' => DeliveryStatus::New->value,
+    ]);
+});
+
+it('returns the delivery unchanged when updating with an empty dto', function () {
+    $delivery = makeDeliveryForDeliveryServiceTest();
+
+    $updated = app(DeliveryService::class)->updateDelivery(
+        $delivery,
+        DeliveryDTO::fromArray([]),
+    );
+
+    expect($updated->id)->toBe($delivery->id)
+        ->and($updated->branch_id)->toBe($delivery->branch_id)
+        ->and($updated->customer_id)->toBe($delivery->customer_id)
+        ->and($updated->customer_address_id)->toBe($delivery->customer_address_id)
+        ->and($updated->agent_id)->toBeNull()
+        ->and($updated->status)->toBe(DeliveryStatus::New->value);
+    $this->assertDatabaseHas('deliveries', [
+        'id' => $delivery->id,
+        'branch_id' => $delivery->branch_id,
+        'customer_id' => $delivery->customer_id,
+        'customer_address_id' => $delivery->customer_address_id,
+        'agent_id' => null,
+        'status' => DeliveryStatus::New->value,
+    ]);
+});
+
+it('rejects updating a stale delivery model once its database status is no longer New', function () {
+    $delivery = makeDeliveryForDeliveryServiceTest();
+    $originalBranchId = $delivery->branch_id;
+    $staleDelivery = Delivery::query()->findOrFail($delivery->id);
+    $delivery->update(['status' => DeliveryStatus::Assigned->value]);
+    $newBranchId = Branch::factory()->create()->id;
+
+    expect(fn () => app(DeliveryService::class)->updateDelivery(
+        $staleDelivery,
+        DeliveryDTO::fromArray(['branch_id' => $newBranchId]),
+    ))->toThrow(ValidationException::class, 'Only deliveries with status New can be updated.');
+
+    $fresh = $delivery->fresh();
+
+    expect($fresh->branch_id)->toBe($originalBranchId)
+        ->and($fresh->status)->toBe(DeliveryStatus::Assigned->value);
+});
+
+it('picks up a stale delivery model based on its current database status', function () {
+    $this->travelTo('2026-03-01 10:00:00');
+
+    $agent = Agent::factory()->create();
+    $delivery = makeDeliveryForDeliveryServiceTest(DeliveryStatus::New, $agent);
+    $staleDelivery = Delivery::query()->findOrFail($delivery->id);
+    $delivery->update([
+        'status' => DeliveryStatus::Assigned->value,
+        'assigned_at' => '2026-03-01 09:00:00',
+    ]);
+
+    app(DeliveryService::class)->handlePickedUp($staleDelivery);
+
+    $fresh = $delivery->fresh();
+
+    expect($fresh->status)->toBe(DeliveryStatus::PickedUp->value)
+        ->and($fresh->picked_up_at)->toBe('2026-03-01 10:00:00')
+        ->and($fresh->assigned_at)->toBe('2026-03-01 09:00:00')
+        ->and($fresh->agent_id)->toBe($agent->id);
+});
+
+it('delivers a stale delivery model based on its current database status', function () {
+    $this->travelTo('2026-03-01 11:00:00');
+
+    $agent = Agent::factory()->create();
+    $delivery = makeDeliveryForDeliveryServiceTest(DeliveryStatus::Assigned, $agent);
+    $staleDelivery = Delivery::query()->findOrFail($delivery->id);
+    $delivery->update([
+        'status' => DeliveryStatus::PickedUp->value,
+        'picked_up_at' => '2026-03-01 10:00:00',
+    ]);
+
+    app(DeliveryService::class)->handleDelivered($staleDelivery);
+
+    $fresh = $delivery->fresh();
+
+    expect($fresh->status)->toBe(DeliveryStatus::Delivered->value)
+        ->and($fresh->delivered_at)->toBe('2026-03-01 11:00:00')
+        ->and($fresh->picked_up_at)->toBe('2026-03-01 10:00:00')
+        ->and($fresh->agent_id)->toBe($agent->id);
+});
+
+it('preserves assignment data and earlier timestamps across pickup and delivery', function () {
+    $agent = Agent::factory()->create();
+    $delivery = makeDeliveryForDeliveryServiceTest(DeliveryStatus::Assigned, $agent);
+    $delivery->update(['assigned_at' => '2026-03-01 08:00:00']);
+    $service = app(DeliveryService::class);
+
+    $this->travelTo('2026-03-01 10:00:00');
+    $service->handlePickedUp($delivery);
+
+    $pickedUp = $delivery->fresh();
+
+    expect($pickedUp->status)->toBe(DeliveryStatus::PickedUp->value)
+        ->and($pickedUp->picked_up_at)->toBe('2026-03-01 10:00:00')
+        ->and($pickedUp->assigned_at)->toBe('2026-03-01 08:00:00')
+        ->and($pickedUp->agent_id)->toBe($agent->id);
+
+    $this->travelTo('2026-03-01 11:00:00');
+    $service->handleDelivered($delivery);
+
+    $delivered = $delivery->fresh();
+
+    expect($delivered->status)->toBe(DeliveryStatus::Delivered->value)
+        ->and($delivered->delivered_at)->toBe('2026-03-01 11:00:00')
+        ->and($delivered->picked_up_at)->toBe('2026-03-01 10:00:00')
+        ->and($delivered->assigned_at)->toBe('2026-03-01 08:00:00')
+        ->and($delivered->agent_id)->toBe($agent->id);
+});

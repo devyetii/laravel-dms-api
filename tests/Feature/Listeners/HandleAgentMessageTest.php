@@ -332,3 +332,58 @@ it('assigns a delivery to the nearest agent using its tracked location', functio
         ->and($otherAgent->fresh()->status)->toBe(AgentStatus::Available);
     Event::assertDispatchedTimes(AgentAssigned::class, 1);
 });
+
+it('ignores malformed frames without queueing work', function (string $message) {
+    Queue::fake([ProcessAgentMessageJob::class]);
+
+    $event = new MessageReceived(makeAgentConnectionForHandleAgentMessageTest(), $message);
+
+    app(HandleAgentMessage::class)->handle($event);
+
+    Queue::assertNothingPushed();
+})->with([
+    'invalid json' => ['{not-json'],
+    'json scalar' => ['"hello"'],
+    'json null' => ['null'],
+    'empty message' => [''],
+]);
+
+it('ignores frames with missing or invalid channel information', function (array $frame) {
+    Queue::fake([ProcessAgentMessageJob::class]);
+
+    $connection = makeAgentConnectionForHandleAgentMessageTest('private-agents.', 'private-other.123');
+    $event = new MessageReceived($connection, json_encode(array_merge([
+        'event' => HandleAgentMessage::CLIENT_EVENT,
+        'data' => ['type' => 'ClockIn'],
+    ], $frame)));
+
+    app(HandleAgentMessage::class)->handle($event);
+
+    Queue::assertNothingPushed();
+})->with([
+    'missing channel' => [[]],
+    'non-string channel' => [['channel' => 123]],
+    'unrelated channel prefix' => [['channel' => 'private-other.123']],
+    'empty agent id channel' => [['channel' => 'private-agents.']],
+]);
+
+it('ignores frames with missing or non-array data', function (array $frame) {
+    Queue::fake([ProcessAgentMessageJob::class]);
+
+    $agent = makeAgentForHandleAgentMessageTest(AgentStatus::ClockedOut);
+    $channel = 'private-agents.'.$agent->id;
+    $connection = makeAgentConnectionForHandleAgentMessageTest($channel);
+    $event = new MessageReceived($connection, json_encode(array_merge([
+        'event' => HandleAgentMessage::CLIENT_EVENT,
+        'channel' => $channel,
+    ], $frame)));
+
+    app(HandleAgentMessage::class)->handle($event);
+
+    Queue::assertNothingPushed();
+    expect($agent->fresh()->status)->toBe(AgentStatus::ClockedOut);
+})->with([
+    'missing data' => [[]],
+    'null data' => [['data' => null]],
+    'scalar data' => [['data' => 123]],
+]);

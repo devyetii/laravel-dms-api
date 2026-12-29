@@ -106,6 +106,42 @@ it('accepts zero coordinates for a location update', function () {
         ->and((float) $fresh->lon)->toBe(0.0);
 });
 
+it('accepts exact latitude and longitude boundary values', function (float $lat, float $lon) {
+    $agent = makeAgentForAgentServiceTest(AgentStatus::Available, 1.0, 2.0);
+
+    app(AgentService::class)->handleAgentLocationUpdate($agent, [
+        'lat' => $lat,
+        'lon' => $lon,
+    ]);
+
+    $fresh = $agent->fresh();
+
+    expect((float) $fresh->lat)->toBe($lat)
+        ->and((float) $fresh->lon)->toBe($lon);
+})->with([
+    'north east boundary' => [90.0, 180.0],
+    'south west boundary' => [-90.0, -180.0],
+]);
+
+it('casts numeric string coordinates to floats', function () {
+    $agent = makeAgentForAgentServiceTest(AgentStatus::Available, 1.0, 2.0);
+
+    app(AgentService::class)->handleAgentLocationUpdate($agent, [
+        'lat' => '30.0444',
+        'lon' => '31.2357',
+    ]);
+
+    $fresh = $agent->fresh();
+
+    expect((float) $fresh->lat)->toBe(30.0444)
+        ->and((float) $fresh->lon)->toBe(31.2357);
+    $this->assertDatabaseHas('agents', [
+        'id' => $agent->id,
+        'lat' => 30.0444,
+        'lon' => 31.2357,
+    ]);
+});
+
 it('rejects an invalid location payload without changing the agent', function (array $payload) {
     $this->travelTo('2026-02-01 12:00:00');
     $agent = makeAgentForAgentServiceTest(AgentStatus::Available, 1.0, 2.0);
@@ -132,6 +168,9 @@ it('rejects an invalid location payload without changing the agent', function (a
     'longitude above range' => [['lat' => 30.0444, 'lon' => 180.0001]],
     'longitude below range' => [['lat' => 30.0444, 'lon' => -180.0001]],
     'infinite latitude' => [['lat' => INF, 'lon' => 31.2357]],
+    'not-a-number latitude' => [['lat' => NAN, 'lon' => 31.2357]],
+    'negative infinite longitude' => [['lat' => 30.0444, 'lon' => -INF]],
+    'array latitude' => [['lat' => [], 'lon' => 31.2357]],
 ]);
 
 it('dispatches a picked up event for an assigned delivery owned by the agent', function () {
@@ -214,6 +253,28 @@ it('dispatches a delivered event and makes the agent available again', function 
         'status' => AgentStatus::Available->name,
     ]);
 });
+
+it('dispatches a delivered event without changing an agent that is not busy', function (AgentStatus $status) {
+    $agent = makeAgentForAgentServiceTest($status);
+    $delivery = makeDeliveryForAgentServiceTest(DeliveryStatus::PickedUp, $agent);
+
+    Event::fake([AgentPickedUp::class, AgentDelivered::class]);
+
+    app(AgentService::class)->handleAgentDelivered($agent, [
+        'delivery_id' => $delivery->id,
+    ]);
+
+    Event::assertDispatchedTimes(AgentDelivered::class, 1);
+    Event::assertNotDispatched(AgentPickedUp::class);
+    expect($agent->fresh()->status)->toBe($status);
+    $this->assertDatabaseHas('agents', [
+        'id' => $agent->id,
+        'status' => $status->name,
+    ]);
+})->with([
+    'available' => [AgentStatus::Available],
+    'clocked out' => [AgentStatus::ClockedOut],
+]);
 
 it('rejects delivering a delivery assigned to another agent', function () {
     $agent = makeAgentForAgentServiceTest(AgentStatus::Busy);
