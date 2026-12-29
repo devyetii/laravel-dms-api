@@ -1,4 +1,87 @@
+# Delivery Management API with Laravel Reverb & PostGIS (Experiment)
+
 A Laravel (PHP) service to handle deliveries and agent tracking.
+
+### Get Started
+
+#### Prerequisites
+
+- Docker and Docker Compose
+- PHP >= 8.3 and Composer
+- Node.js 20+ and npm (for the experiment/agent scripts and frontend assets)
+
+#### Run the API
+
+1. Install PHP dependencies:
+
+```bash
+composer install
+```
+
+2. Create the environment file and generate the application key:
+
+```bash
+cp .env.example .env
+php artisan key:generate
+```
+
+`.env.example` is preconfigured for the Docker Compose services (`pgsql`, `redis`, `reverb`, `queue`, and `scheduler`).
+
+3. Start the full stack:
+
+```bash
+docker compose up -d
+```
+
+This starts:
+
+- `laravel.test` — HTTP API on `http://localhost` (port 80)
+- `pgsql` — PostGIS database
+- `redis` — cache, locks, and queue backend
+- `reverb` — WebSocket server on `http://localhost:8080`
+- `queue` — queue worker
+- `scheduler` — auto-dispatch scheduler (`php artisan schedule:work`)
+
+4. Run the database migrations:
+
+```bash
+docker compose exec laravel.test php artisan migrate --force
+```
+
+To load the experiment fixture data (1,000 agents, 100 customers × 3 addresses, 100 branches):
+
+```bash
+docker compose exec laravel.test php artisan db:seed --class=ExperimentSeeder --force
+```
+
+5. Verify the API is up:
+
+```bash
+curl http://localhost/up
+```
+
+All API endpoints are available under `http://localhost/api/...` (see [API Endpoints](#api-endpoints)). To run the load experiment, see [Load experiment results](#load-experiment-results).
+
+#### Run the tests
+
+The test suite uses the `testing` PostgreSQL database configured in `phpunit.xml`; the Compose PostgreSQL container creates it on first startup. Run the tests inside the app container so the Compose service hostnames resolve:
+
+```bash
+docker compose exec laravel.test php artisan test --compact
+```
+
+Or run Pest directly:
+
+```bash
+docker compose exec laravel.test vendor/bin/pest
+```
+
+Run a single file or filter:
+
+```bash
+docker compose exec laravel.test php artisan test --compact tests/Feature/Http/Controllers/DeliveryIndexTest.php
+docker compose exec laravel.test vendor/bin/pest --filter="clocks an agent in"
+```
 
 ### Core Features
 
@@ -102,6 +185,11 @@ A Laravel (PHP) service to handle deliveries and agent tracking.
 - **`GET /up`**: Laravel health check endpoint.
 - **`GET /`**: returns the default welcome view.
 
+### Data Model
+
+The following image shows the data model used to represent the system in the Postgres DB.
+
+![Database schema](public/images/database-schema.png)
 ### Software Design
 
 Laid out upon the Layered Architecture with event-driven pieces:
@@ -117,9 +205,10 @@ Laid out upon the Layered Architecture with event-driven pieces:
     - Websockets: Handlers for websockets messages coming from agent WS clients, as well as broadcast events to communicate with the agents when they're assigned.
     - A background job ran by a worker to automatically dispatch deliveries.
 
-![System architecture](public/images/system-architecture.png)
 
 ### System design
+
+![System architecture](public/images/system-architecture.png)
 
 The application is simply a clean monolith with internal modularity and layered architecture. The system consists of:
 
@@ -129,7 +218,6 @@ The application is simply a clean monolith with internal modularity and layered 
 - A Laravel Reverb server
 - A worker and scheduler for the background auto-dispatching jobs.
 
-![Database schema](public/images/database-schema.png)
 
 ### State machines
 
