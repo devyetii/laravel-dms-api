@@ -92,6 +92,10 @@ it('returns 401 on protected endpoints without a token', function (string $metho
     'deliveries update' => ['PATCH', '/api/deliveries/00000000-0000-4000-8000-000000000000'],
 ]);
 
+it('returns 401 on protected endpoints without a JSON accept header', function () {
+    $this->get('/api/agents')->assertUnauthorized();
+});
+
 it('returns 401 on protected endpoints with an invalid or malformed bearer token', function (string $tokenHeader) {
     $this->withHeader('Authorization', $tokenHeader)
         ->getJson('/api/auth/me')
