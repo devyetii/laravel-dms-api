@@ -10,7 +10,7 @@
 
 #### المتطلبات المسبقة
 
-- Docker و Docker Compose
+- &rlm;Docker و Docker Compose
 - PHP >= 8.3 و Composer
 - Node.js 20+ و npm، للنصوص البرمجية (scripts) الخاصة بالتجربة والمندوبين ولأصول الواجهة الأمامية
 
@@ -37,7 +37,7 @@ php artisan key:generate
 
 <div dir="rtl">
 
-الملف `.env.example` مهيّأ مسبقًا لخدمات Docker Compose (`pgsql`، `redis`، `reverb`، `queue`، و `scheduler`).
+الملف <span dir="ltr">`.env.example`</span> مهيّأ مسبقًا لخدمات Docker Compose (`pgsql`، `redis`، `reverb`، `queue`، و `scheduler`).
 
 3. تشغيل المنظومة بالكامل:
 
@@ -51,7 +51,7 @@ docker compose up -d
 
 يؤدي هذا إلى تشغيل:
 
-- `laravel.test` — واجهة HTTP API على `http://localhost` (المنفذ 80)
+- &rlm;`laravel.test` — واجهة HTTP API على `http://localhost` (المنفذ 80)
 - `pgsql` — قاعدة بيانات PostGIS
 - `redis` — ذاكرة التخزين المؤقت (cache) والأقفال (locks) ومخزن قائمة الانتظار (queue)
 - `reverb` — خادم WebSocket على `http://localhost:8080`
@@ -88,7 +88,7 @@ curl http://localhost/up
 
 <div dir="rtl">
 
-جميع نقاط نهاية (endpoints) واجهة API متاحة تحت `http://localhost/api/...` (راجع [نقاط نهاية API](#نقاط-نهاية-api)). ولتشغيل تجربة الحمل، راجع [نتائج تجربة الحمل](#نتائج-تجربة-الحمل).
+جميع نقاط نهاية (endpoints) واجهة API متاحة تحت <span dir="ltr">`http://localhost/api/...`</span> (راجع [نقاط نهاية API](#نقاط-نهاية-api)). ولتشغيل تجربة الحمل، راجع [نتائج تجربة الحمل](#نتائج-تجربة-الحمل).
 
 #### تشغيل الاختبارات
 
@@ -133,11 +133,11 @@ docker compose exec laravel.test vendor/bin/pest --filter="clocks an agent in"
 
 ### نقاط نهاية API
 
-**ملاحظة حول المصادقة:** تتطلب جميع نقاط نهاية API، عدا `POST /api/auth/login`، رمز وصول من Sanctum من نوع Bearer (bearer token) يُرسل بالصيغة `Authorization: Bearer <token>`. وترد الواجهة على الطلبات غير المصادَق عليها بالاستجابة `401`، وعلى حالات فشل التحقق من الصحة بالاستجابة `422` مع أخطاء التحقق بصيغة JSON. ويُبطل `POST /api/auth/logout` رمز الوصول المستخدم في الطلب. كما يتطلب تفويض القنوات الخاصة في Reverb رمز Bearer نفسه، ولا يفوّض إلا قنوات `private-agents.{id}` التي يملكها المستخدم المصادَق عليه.
+**ملاحظة حول المصادقة:** تتطلب جميع نقاط نهاية API، عدا `POST /api/auth/login`، رمز وصول من Sanctum من نوع Bearer (bearer token) يُرسل بالصيغة <span dir="ltr">`Authorization: Bearer <token>`</span>. وترد الواجهة على الطلبات غير المصادَق عليها بالاستجابة `401`، وعلى حالات فشل التحقق من الصحة بالاستجابة `422` مع أخطاء التحقق بصيغة JSON. ويُبطل `POST /api/auth/logout` رمز الوصول المستخدم في الطلب. كما يتطلب تفويض القنوات الخاصة في Reverb رمز Bearer نفسه، ولا يفوّض إلا قنوات `private-agents.{id}` التي يملكها المستخدم المصادَق عليه.
 
 #### المصادقة
 
-- **`POST /api/auth/login`** *(عامة، بحد أقصى 10 طلبات في الدقيقة لكل عنوان IP)*
+- &rlm;**`POST /api/auth/login`** *(عامة، بحد أقصى 10 طلبات في الدقيقة لكل عنوان IP)*
   - محتوى الطلب: `email` (مطلوب، بريد إلكتروني)، `password` (مطلوب، نص)، `device_name` (اختياري، نص، 255 حرفًا كحد أقصى؛ وقيمته الافتراضية `api`).
   - الاستجابة `200`:
     ```json
@@ -154,19 +154,19 @@ docker compose exec laravel.test vendor/bin/pest --filter="clocks an agent in"
 
 - **`POST /api/auth/logout`** *(تتطلب مصادقة)*
   - تُبطل رمز الوصول الشخصي الحالي.
-  - الاستجابة `200`: `{"message": "Logged out."}`.
+  - الاستجابة `200`: <span dir="ltr">`{"message": "Logged out."}`</span>.
 
 - **`POST /api/broadcasting/auth`** *(تتطلب مصادقة، ويمكن الوصول إليها أيضًا عبر `POST /broadcasting/auth`)*
   - يستخدمها عملاء Pusher/Reverb لتفويض الاشتراك في القنوات الخاصة.
-  - محتوى الطلب: `socket_id` (نص)، `channel_name` (نص، مثل `private-agents.<agent-uuid>`).
-  - الاستجابة `200`: `{"auth": "<signed channel auth>"}`؛ والاستجابة `403` إذا كان المستخدم لا يملك قناة هذا المندوب.
+  - محتوى الطلب: `socket_id` (نص)، `channel_name` (نص، مثل <span dir="ltr">`private-agents.<agent-uuid>`</span>).
+  - الاستجابة `200`: <span dir="ltr">`{"auth": "<signed channel auth>"}`</span>؛ والاستجابة `403` إذا كان المستخدم لا يملك قناة هذا المندوب.
 
 #### طلبات التوصيل
 
-- **`GET /api/deliveries`** *(تتطلب مصادقة)*
+- &rlm;**`GET /api/deliveries`** *(تتطلب مصادقة)*
   - تعيد مصفوفة JSON من كائنات طلبات التوصيل (دون غلاف لترقيم الصفحات؛ والقيمة الافتراضية لـ `limit` هي 15 وحدّها الأقصى 100). وتُفرز افتراضيًا حسب `created_at` تنازليًا، ويُستخدم `id` لفضّ التعادل.
   - معاملات الاستعلام:
-    - `branch`: UUID الخاص بالفرع.
+    - &rlm;`branch`: UUID الخاص بالفرع.
     - `agent`: UUID الخاص بالمندوب.
     - `customer`: UUID الخاص بالعميل.
     - `status`: `New` أو `Assigned` أو `PickedUp` أو `Delivered`.
@@ -177,7 +177,7 @@ docker compose exec laravel.test vendor/bin/pest --filter="clocks an agent in"
 
 - **`POST /api/deliveries`** *(تتطلب مصادقة)*
   - محتوى الطلب:
-    - `customer_id` (مطلوب، UUID، عميل موجود).
+    - &rlm;`customer_id` (مطلوب، UUID، عميل موجود).
     - `customer_address_id` (مطلوب، UUID، عنوان موجود يخص `customer_id`).
     - `branch_id` (مطلوب، UUID، فرع موجود).
   - تنشئ طلب التوصيل بالحالة `New` وتولّد له UUID.
@@ -199,21 +199,21 @@ docker compose exec laravel.test vendor/bin/pest --filter="clocks an agent in"
     ```
 
 - **`PUT|PATCH /api/deliveries/{delivery}`** *(تتطلب مصادقة)*
-  - `{delivery}` هو UUID طلب التوصيل.
+  - &rlm;`{delivery}` هو UUID طلب التوصيل.
   - يقبل محتوى الطلب الحقول الاختيارية `customer_id` و `customer_address_id` و `branch_id` (قيم UUID تشير إلى سجلات موجودة؛ ويجب أن يخص العنوان العميل). أما `status` و `agent_id` وحقول الطوابع الزمنية فتُتجاهل.
   - لا يمكن تحديث إلا طلبات التوصيل ذات الحالة `New`؛ وإلا فالاستجابة `422` مع خطأ تحقق في الحقل `status`.
   - الاستجابة `200` مع طلب التوصيل بعد تحديثه (بالشكل نفسه أعلاه).
 
 #### المندوبون
 
-- **`GET /api/agents`** *(تتطلب مصادقة)*
+- &rlm;**`GET /api/agents`** *(تتطلب مصادقة)*
   - تعيد مصفوفة JSON من كائنات المندوبين (دون غلاف لترقيم الصفحات؛ والقيمة الافتراضية لـ `limit` هي 15 وحدّها الأقصى 100). والسمة `location` في PostGIS مخفية في الاستجابات.
   - معاملات الاستعلام:
-    - `name`: تطابق جزء من النص دون مراعاة حالة الأحرف.
+    - &rlm;`name`: تطابق جزء من النص دون مراعاة حالة الأحرف.
     - `phone`: تطابق جزء من النص.
     - `status`: `Available` أو `Busy` أو `ClockedOut`.
-    - المستطيل المحيط: `west` (−180..180)، `south` (−90..90)، `east` (−180..180)، `north` (−90..90) — والأربعة جميعها مطلوبة معًا، مع `west < east` و `south < north`.
-    - النقطة ونصف القطر: `lat` (−90..90)، `long` (−180..180)، `radius` (عدد صحيح موجب، بالأمتار) — والثلاثة جميعها مطلوبة معًا.
+    - المستطيل المحيط: `west` (<span dir="ltr">−180..180</span>)، `south` (<span dir="ltr">−90..90</span>)، `east` (<span dir="ltr">−180..180</span>)، `north` (<span dir="ltr">−90..90</span>) — والأربعة جميعها مطلوبة معًا، مع `west < east` و `south < north`.
+    - النقطة ونصف القطر: `lat` (<span dir="ltr">−90..90</span>)، `long` (<span dir="ltr">−180..180</span>)، `radius` (عدد صحيح موجب، بالأمتار) — والثلاثة جميعها مطلوبة معًا.
     - `sort`: `last_location_updated` (يفرز حسب `location_last_updated_at`، والاتجاه الافتراضي `desc`) أو `name` (والاتجاه الافتراضي `asc`).
     - `direction`: `asc` أو `desc`.
     - `offset`: عدد صحيح 0 أو أكثر (الافتراضي `0`).
@@ -222,8 +222,8 @@ docker compose exec laravel.test vendor/bin/pest --filter="clocks an agent in"
 
 #### نقاط نهاية مساعدة
 
-- **`GET /up`**: نقطة نهاية فحص السلامة في Laravel.
-- **`GET /`**: تعيد عرض (view) الترحيب الافتراضي.
+- &rlm;**`GET /up`**: نقطة نهاية فحص السلامة في Laravel.
+- **<span dir="ltr">`GET /`</span>**: تعيد عرض (view) الترحيب الافتراضي.
 
 ### نموذج البيانات
 
@@ -281,7 +281,7 @@ node experiment-runner.mjs
 
 <div dir="rtl">
 
-ملاحظة: **لا** تشمل هذه التجربة مسار تسجيل الدخول بالبريد الإلكتروني وكلمة المرور (`/api/auth/login`، المحدود بـ 10 طلبات في الدقيقة لكل عنوان IP). يُنشئ مُعبّئ البيانات (seeder) مسبقًا رموز وصول Sanctum لكل مندوب؛ وتُستخدم هذه الرموز في مصادقة `auth:sanctum` الفعلية وفي تفويض القنوات الخاصة عبر `/api/broadcasting/auth` قبل الاشتراك في `private-agents.{id}`.
+ملاحظة: **لا** تشمل هذه التجربة مسار تسجيل الدخول بالبريد الإلكتروني وكلمة المرور (<span dir="ltr">`/api/auth/login`</span>، المحدود بـ 10 طلبات في الدقيقة لكل عنوان IP). يُنشئ مُعبّئ البيانات (seeder) مسبقًا رموز وصول Sanctum لكل مندوب؛ وتُستخدم هذه الرموز في مصادقة `auth:sanctum` الفعلية وفي تفويض القنوات الخاصة عبر <span dir="ltr">`/api/broadcasting/auth`</span> قبل الاشتراك في `private-agents.{id}`.
 
 الإعداد وعبء العمل:
 
