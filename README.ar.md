@@ -148,14 +148,11 @@ docker compose exec laravel.test vendor/bin/pest --filter="clocks an agent in"
     }
     ```
   - تؤدي بيانات الاعتماد غير الصحيحة إلى الاستجابة `422` مع خطأ تحقق في الحقل `email`.
-
 - **`GET /api/auth/me`** *(تتطلب مصادقة)*
   - تعيد المستخدم المصادَق عليه بصيغة JSON.
-
 - **`POST /api/auth/logout`** *(تتطلب مصادقة)*
   - تُبطل رمز الوصول الشخصي الحالي.
   - الاستجابة `200`: <span dir="ltr">`{"message": "Logged out."}`</span>.
-
 - **`POST /api/broadcasting/auth`** *(تتطلب مصادقة، ويمكن الوصول إليها أيضًا عبر `POST /broadcasting/auth`)*
   - يستخدمها عملاء Pusher/Reverb لتفويض الاشتراك في القنوات الخاصة.
   - محتوى الطلب: `socket_id` (نص)، `channel_name` (نص، مثل <span dir="ltr">`private-agents.<agent-uuid>`</span>).
@@ -174,7 +171,6 @@ docker compose exec laravel.test vendor/bin/pest --filter="clocks an agent in"
     - `direction`: `asc` أو `desc` (الافتراضي `desc`).
     - `offset`: عدد صحيح 0 أو أكثر (الافتراضي `0`).
     - `limit`: عدد صحيح من 1 إلى 100 (الافتراضي `15`).
-
 - **`POST /api/deliveries`** *(تتطلب مصادقة)*
   - محتوى الطلب:
     - &rlm;`customer_id` (مطلوب، UUID، عميل موجود).
@@ -197,7 +193,6 @@ docker compose exec laravel.test vendor/bin/pest --filter="clocks an agent in"
       "updated_at": "<timestamp>"
     }
     ```
-
 - **`PUT|PATCH /api/deliveries/{delivery}`** *(تتطلب مصادقة)*
   - &rlm;`{delivery}` هو UUID طلب التوصيل.
   - يقبل محتوى الطلب الحقول الاختيارية `customer_id` و `customer_address_id` و `branch_id` (قيم UUID تشير إلى سجلات موجودة؛ ويجب أن يخص العنوان العميل). أما `status` و `agent_id` وحقول الطوابع الزمنية فتُتجاهل.
